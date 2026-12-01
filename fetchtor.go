@@ -17,9 +17,15 @@
 //   - Fetching Tor necessarily happens OUTSIDE Tor (bootstrap problem, same
 //     as Tor Browser's installer). That is why --fetch-tor runs before the
 //     transport guard is armed.
-//   - We verify the digest against the sha256sums file but we do NOT run GPG
-//     on its signature; compare the printed version against torproject.org
-//     for full assurance.
+//   - The sums file counts once its OpenPGP signature (.asc) checks out
+//     against the Tor Browser Developers key embedded in torview
+//     (pgpverify.go). Two official places are tried: dist.torproject.org,
+//     then archive.torproject.org.
+//   - Signed sums out of reach (network, new subkey): torview installs Tor
+//     « to be checked » (bin/tor.verify) and settles the check at the next
+//     launch, through Tor itself, once the exit is confirmed. Signed sums
+//     that list another digest: the install stops (or, at launch, bin/tor
+//     goes to quarantine).
 //   - Only the windows path is executed in CI so far; linux/macos extraction
 //     is compile-grade (same code path, different triple).
 package main
@@ -132,8 +138,16 @@ func fetchTor() error {
 		return err
 	}
 	fmt.Println("[+] SHA-256 : " + digest)
-	if err := verifyAgainstOfficialSums(dirURL+sumsFile, asset[1], digest); err != nil {
-		return err
+	pend := pendingTor{Version: newest, Asset: asset[1], Digest: digest, Dirs: sumsDirs(dirURL, newest)}
+	verdict, why := checkSums(httpGet, pend.Dirs, pend.Asset, pend.Digest)
+	switch verdict {
+	case sumsRefused:
+		return fmt.Errorf("abandon : %s", why)
+	case sumsVerified:
+		fmt.Println("[+] " + why)
+	default:
+		fmt.Println("[!] Tor installé « à vérifier » : " + why)
+		fmt.Println("[!] torview fera la vérification au prochain lancement, à travers Tor.")
 	}
 
 	// 4) Extract the tor/ folder into ./bin/ (sanitized paths).
@@ -145,27 +159,15 @@ func fetchTor() error {
 		return err
 	}
 	_ = os.WriteFile(filepath.Join(base, "bin", "tor.version"), []byte(newest+"\n"), 0o644)
+	if verdict == sumsPending {
+		if err := pend.save(base); err != nil {
+			return err
+		}
+	} else {
+		_ = os.Remove(pendingPath(base))
+	}
 	fmt.Println("[+] Tor " + newest + " extrait dans bin/tor/ — relancez torview sans TORVIEW_TOR.")
 	return nil
-}
-
-// verifyAgainstOfficialSums compares our digest with the entry of the
-// release's sha256sums-signed-build.txt (warns when the file is unavailable).
-func verifyAgainstOfficialSums(url, filename, digest string) error {
-	sums, err := httpGet(url)
-	if err != nil {
-		fmt.Println("[!] Impossible de lire " + url + " : comparez manuellement l'empreinte ci-dessus avec les sommes signées de torproject.org.")
-		return nil
-	}
-	for _, line := range strings.Split(sums, "\n") {
-		f := strings.Fields(strings.TrimSpace(line))
-		if len(f) >= 2 && strings.EqualFold(f[0], digest) &&
-			(strings.HasSuffix(f[len(f)-1], filename) || strings.Contains(line, filename)) {
-			fmt.Println("[+] Somme vérifiée contre " + url)
-			return nil
-		}
-	}
-	return fmt.Errorf("somme absente ou divergente dans %s — abandon (archive=%s)", url, filename)
 }
 
 // extractTorFolder unpacks <archive root>/tor/* into <binDir>/tor/*,

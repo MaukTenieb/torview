@@ -202,6 +202,11 @@ func bootRest(m *torManager) error {
 	}
 	logLine("[+] " + detail)
 
+	// 3b. A Tor installed « to be checked » (bin/tor.verify): signed sums read through Tor.
+	if err := settlePendingTor(m); err != nil {
+		return err
+	}
+
 	// 4. From here on, our own Go code may only touch loopback.
 	armDefaultPolicyGuard()
 	interrupts(m)

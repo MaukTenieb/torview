@@ -100,7 +100,7 @@ TorView looks for Tor in this order: `TORVIEW_TOR` → `bin/tor/tor(.exe)` (the 
 - macOS 14 or later (`proxyConfigurations`). On an older macOS, TorView stops with an explicit error. Zero runs of the macOS path on the test machine.
 - Injected chrome: TorView injects the navigation bar into each page, outside any CSP, inside the page's process. A native toolbar resists better; a hostile page can try to interfere with the bar locally.
 - Outside the browser: TorView routes the traffic of its own window. The rest of the system keeps its usual connections. For isolation of the whole system, see Tails or Whonix in the survey above.
-- `--fetch-tor` downloads outside Tor, by nature (bootstrap). The program checks the sum; the GPG signature of the sums stays a manual check against torproject.org. It derives the platform triple from GOOS/GOARCH and accepts only the triples torproject.org publishes. The author runs and checks the Windows path. Linux and macOS extract with the same code (compile grade), and the CI job `fetch-tor-check` runs `--fetch-tor` on Linux.
+- `--fetch-tor` downloads outside Tor, by nature (bootstrap). The program checks the sum and the OpenPGP signature of the sums with the Tor Browser Developers key embedded in the binary (`pgpverify.go`, Go standard library). Signed sums out of reach: Tor installs « to be checked » and TorView settles the check at the next launch, through Tor (SECURITY.md). It derives the platform triple from GOOS/GOARCH and accepts only the triples torproject.org publishes. The author runs and checks the Windows path. Linux and macOS extract with the same code (compile grade), and the CI job `fetch-tor-check` runs `--fetch-tor` on Linux.
 - CI: `.github/workflows/ci.yml` runs vet and tests on the three runner OS, headless cross-builds of the other OS, and a release job. That job rebuilds the Windows zip on each tag (Tor bundle downloaded and checked again on the runner) and attaches it to the tag.
 
 ![CI](https://github.com/MaukTenieb/torview/actions/workflows/ci.yml/badge.svg)
@@ -116,6 +116,7 @@ TorView looks for Tor in this order: `TORVIEW_TOR` → `bin/tor/tor(.exe)` (the 
 | `support.go` | HTTP client pinned to Tor, `checkExit` (the gate), arming of the guard |
 | `chrome.go` | injected navigation bar + CSS (the « full browser ») |
 | `fetchtor.go` | official Expert Bundle → `bin/tor/`, digest against the signed sums |
+| `pgpverify.go` / `torcheck.go` | OpenPGP signature of the sums (embedded Tor Browser key), check « to be checked » through Tor, quarantine |
 | `proxy_windows.go` / `_linux.go` / `_darwin.go` | WebView2 switch / GIO environment / ObjC runtime |
 | `webview.go` | window + bindings (status, NEWNYM) |
 | `smoke.go` / `headless.go` | proof in one command; `-tags nowebview` build |
@@ -226,7 +227,7 @@ TorView cherche Tor dans cet ordre : `TORVIEW_TOR` → `bin/tor/tor(.exe)` (disp
 - macOS 14 ou ultérieur (`proxyConfigurations`). Sur un macOS plus ancien, TorView s'arrête avec une erreur explicite. Zéro exécution du chemin macOS sur la machine de test.
 - Barre injectée : TorView injecte la barre de navigation dans chaque page, hors CSP, dans le processus de la page. Une barre native résiste mieux ; une page hostile peut tenter de contrarier la barre localement.
 - Hors navigateur : TorView fait passer par Tor le trafic de sa propre fenêtre. Le reste du système garde ses connexions habituelles. Pour isoler tout le système, voir Tails ou Whonix dans le tour des dépôts.
-- `--fetch-tor` télécharge hors Tor, par nature (bootstrap). Le programme vérifie la somme ; la signature GPG des sommes reste une vérification manuelle sur torproject.org. Il déduit le triple de plateforme de GOOS/GOARCH et accepte seulement les triples que torproject.org publie. L'auteur exécute et vérifie le chemin Windows. Linux et macOS extraient avec le même code (niveau compilation), et le job CI `fetch-tor-check` lance `--fetch-tor` sous Linux.
+- `--fetch-tor` télécharge hors Tor, par nature (bootstrap). Le programme vérifie la somme et la signature OpenPGP des sommes avec la clé Tor Browser Developers embarquée dans le binaire (`pgpverify.go`, bibliothèque standard de Go). Sommes signées hors d'atteinte : Tor s'installe « à vérifier » et TorView fait la vérification au lancement suivant, à travers Tor (SECURITY.md). Il déduit le triple de plateforme de GOOS/GOARCH et accepte seulement les triples que torproject.org publie. L'auteur exécute et vérifie le chemin Windows. Linux et macOS extraient avec le même code (niveau compilation), et le job CI `fetch-tor-check` lance `--fetch-tor` sous Linux.
 - CI : `.github/workflows/ci.yml` lance vet et tests sur les trois OS de runners, des builds headless croisés des autres OS, et un job de release. Ce job refabrique le zip Windows à chaque tag (bundle Tor téléchargé et vérifié de nouveau sur le runner) et l'attache au tag.
 
 ### Carte des fichiers
@@ -240,6 +241,7 @@ TorView cherche Tor dans cet ordre : `TORVIEW_TOR` → `bin/tor/tor(.exe)` (disp
 | `support.go` | client HTTP épinglé sur Tor, `checkExit` (la porte), armement du garde |
 | `chrome.go` | barre de navigation injectée + CSS (le « navigateur complet ») |
 | `fetchtor.go` | Expert Bundle officiel → `bin/tor/`, empreinte comparée aux sommes signées |
+| `pgpverify.go` / `torcheck.go` | signature OpenPGP des sommes (clé Tor Browser embarquée), vérification « à vérifier » à travers Tor, quarantaine |
 | `proxy_windows.go` / `_linux.go` / `_darwin.go` | interrupteur WebView2 / environnement GIO / runtime ObjC |
 | `webview.go` | fenêtre + liaisons (statut, NEWNYM) |
 | `smoke.go` / `headless.go` | preuve en une commande ; build `-tags nowebview` |

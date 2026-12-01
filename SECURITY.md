@@ -36,9 +36,20 @@
 
 `--fetch-tor` télécharge le Tor Expert Bundle **officiel** par HTTPS et
 compare le SHA-256 aux `sha256sums-signed-build.txt` du même répertoire de
-release. Ce téléchargement a lieu **hors Tor** par nature (problème du
-bootstrap, comme l'installeur de Tor Browser). Pour une assurance maximale,
-vérifiez la signature GPG du fichier de sommes côté torproject.org.
+release. TorView vérifie la signature OpenPGP de ce fichier (`.asc`) avec la
+clé Tor Browser Developers embarquée dans le binaire
+(`EF6E 286D DA85 EA2A 4BA7 DE68 4E2C 6E87 9329 8290`, `pgpverify.go`), puis
+cherche la somme sur dist.torproject.org, et à défaut sur archive.torproject.org.
+Ce téléchargement a lieu **hors Tor** par nature (problème du bootstrap, comme
+l'installeur de Tor Browser).
+
+- Sommes signées et somme présente : Tor s'installe, vérifié.
+- Sommes signées et somme différente : l'installation s'arrête.
+- Sommes signées hors d'atteinte (réseau, sous-clé plus récente que TorView) :
+  Tor s'installe « à vérifier » (`bin/tor.verify`). Au lancement suivant, une
+  fois la sortie Tor confirmée, TorView relit les sommes signées **à travers
+  Tor** : il valide Tor, ou il le place en quarantaine (`bin/tor.quarantaine-…`)
+  et demande un nouveau `--fetch-tor`.
 
 ## Signalement
 

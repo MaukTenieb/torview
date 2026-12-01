@@ -41,7 +41,7 @@ jobs:
 
   fetch-tor-check:
     # Proves --fetch-tor on Linux: official index parse, bundle download,
-    # digest verification against sha256sums-signed-build.txt.
+    # digest verification against sha256sums-signed-build.txt and its OpenPGP signature.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +51,8 @@ jobs:
       - run: go build -tags nowebview -o torview .
       - run: ./torview --fetch-tor
       - run: test -x bin/tor/tor
+      - name: signature of the sums checked (zero « to be checked »)
+        run: test ! -f bin/tor.verify
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
